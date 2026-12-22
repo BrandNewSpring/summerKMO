@@ -1,0 +1,13 @@
+# Build artifacts
+build/
+dist/
+*.spec
+__pycache__/
+*.pyc
+
+# Local progress file (personal data)
+kmo_2027_progress.json
+
+# OS files
+.DS_Store
+Thumbs.db

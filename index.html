@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="KMO 2027" />
+<meta name="theme-color" content="#0f172a" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+<title>2027 중등 KMO 프라이빗노트 학습 스케줄러</title>
+<style>
+  :root {
+    --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
+    --line: #cbd5e1; --accent: #2563eb; --vac: #eff6ff; --exam: #fef2f2;
+    --rest: #f1f5f9; --done: #dcfce7;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    -webkit-text-size-adjust: 100%;
+  }
+  header {
+    background: #0f172a; color: #fff;
+    padding: calc(14px + env(safe-area-inset-top, 0px)) calc(18px + env(safe-area-inset-right, 0px)) 14px calc(18px + env(safe-area-inset-left, 0px));
+  }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: -0.2px; }
+  header .sub { margin-top: 5px; font-size: 12px; color: #cbd5e1; line-height: 1.45; }
+  .tabs {
+    display: flex; gap: 6px;
+    padding: 10px calc(14px + env(safe-area-inset-right, 0px)) 0 calc(14px + env(safe-area-inset-left, 0px));
+    border-bottom: 1px solid var(--line); background: #fff; flex-wrap: wrap;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .tab-btn {
+    padding: 10px 15px; border: 1px solid transparent; border-bottom: none;
+    background: transparent; cursor: pointer; font-weight: 700; font-size: 13px;
+    color: var(--muted); border-radius: 8px 8px 0 0; touch-action: manipulation;
+  }
+  .tab-btn.active { background: var(--bg); border-color: var(--line); color: var(--ink); }
+  .panel {
+    display: none;
+    padding: 14px calc(14px + env(safe-area-inset-right, 0px)) 20px calc(14px + env(safe-area-inset-left, 0px));
+  }
+  .panel.active { display: block; }
+  .layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(310px, 1fr); gap: 14px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .nav-group { display: flex; align-items: center; gap: 6px; }
+  .btn {
+    padding: 8px 13px; border: 1px solid var(--line); border-radius: 8px;
+    background: #fff; color: var(--ink); cursor: pointer; font-size: 13px; font-weight: 600;
+    touch-action: manipulation;
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+  .legend { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11px; }
+  .legend span { padding: 3px 7px; border: 1px solid var(--line); border-radius: 5px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .dow { text-align: center; font-weight: 700; font-size: 12px; background: #e2e8f0; padding: 6px 4px; border-radius: 5px; }
+  .dow.sun { color: #dc2626; } .dow.sat { color: #2563eb; }
+  .cell {
+    min-height: 80px; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px;
+    font-size: 11px; cursor: pointer; background: #fff; overflow: hidden;
+    touch-action: manipulation;
+  }
+  .cell.vacation { background: var(--vac); } .cell.exam { background: var(--exam); }
+  .cell.rest { background: var(--rest); } .cell.done { background: var(--done); }
+  .cell.today { box-shadow: inset 0 0 0 1.5px #0f172a; }
+  .cell.selected { outline: 2.5px solid var(--accent); outline-offset: -1px; }
+  .cell.out { background: #f8fafc; opacity: 0.45; cursor: default; }
+  .cell .dnum { font-weight: 700; margin-bottom: 2px; display: flex; justify-content: space-between; align-items: center; }
+  .cell .today-dot { font-size: 9px; background: #0f172a; color: #fff; padding: 1px 4px; border-radius: 3px; }
+  .cell .body { font-size: 10px; color: #334155; line-height: 1.3; }
+  .task-card { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; background: #fff; }
+  .task-title { font-weight: 700; font-size: 14px; margin-bottom: 3px; }
+  .task-meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .chks { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  .chks label { display: inline-flex; align-items: center; gap: 6px; padding: 4px 2px; cursor: pointer; }
+  .chks input[type="checkbox"], #tab-settings input[type="checkbox"] {
+    width: 18px; height: 18px; accent-color: var(--accent); cursor: pointer;
+  }
+  textarea {
+    width: 100%; min-height: 88px; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px; font-family: inherit; font-size: 14px; line-height: 1.45;
+  }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; background: #fff; }
+  th, td { border: 1px solid var(--line); padding: 7px 8px; text-align: center; }
+  th { background: #e2e8f0; font-weight: 700; }
+  td.left { text-align: left; }
+  .settings-grid { display: grid; grid-template-columns: 330px 1fr; gap: 14px; }
+  @media (max-width: 900px) { .settings-grid { grid-template-columns: 1fr; } }
+  .field { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 13px; }
+  input, select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; font-size: 13px; background: #fff; }
+  @media (pointer: coarse) {
+    input, select, textarea { font-size: 16px; }
+    .btn { padding: 9px 14px; font-size: 14px; }
+    .tab-btn { padding: 11px 16px; font-size: 14px; }
+  }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%) translateY(20px); opacity: 0; pointer-events: none;
+    background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(15,23,42,0.28);
+    transition: opacity 0.2s ease, transform 0.2s ease; z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media print { .tabs, .no-print, .toast { display: none !important; } .panel { display: block !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>2027 중등 KMO 프라이빗노트 학습 스케줄러</h1>
+  <div class="sub" id="bannerText">로딩 중...</div>
+</header>
+<div class="tabs no-print">
+  <button class="tab-btn active" onclick="showTab('cal', this)">월간 스케줄러</button>
+  <button class="tab-btn" onclick="showTab('courses', this)">과목·단원별 진도표</button>
+  <button class="tab-btn" onclick="showTab('monthly', this)">월별 요약표</button>
+  <button class="tab-btn" onclick="showTab('settings', this)">시험기간 &amp; 설정</button>
+</div>
+
+<div id="tab-cal" class="panel active">
+  <div class="layout">
+    <div class="card">
+      <div class="nav no-print">
+        <button class="btn" onclick="moveMonth(-1)">◀ 이전달</button>
+        <div class="nav-group">
+          <strong id="ymLabel" style="font-size:16px;"></strong>
+          <button class="btn" style="padding:5px 10px;font-size:12px;" onclick="goToday()">오늘</button>
+        </div>
+        <button class="btn" onclick="moveMonth(1)">다음달 ▶</button>
+      </div>
+      <div class="legend">
+        <span style="background:var(--vac)">방학</span>
+        <span style="background:#fff">학기</span>
+        <span style="background:var(--exam)">내신시험</span>
+        <span style="background:var(--rest)">일요휴식</span>
+        <span style="background:var(--done)">완료</span>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+    <div class="card">
+      <div id="detailHeader" style="font-weight:700;font-size:15px;"></div>
+      <div id="detailSub" style="font-size:12px;color:var(--muted);margin:4px 0 12px;"></div>
+      <div id="taskList"></div>
+      <div style="margin-top:12px;">
+        <div style="font-size:13px;font-weight:700;margin-bottom:5px;">일일 학습 메모 / 오답 기록</div>
+        <textarea id="memoBox" placeholder="오늘 틀린 문제, 핵심 아이디어, 보충할 내용을 기록하세요."></textarea>
+        <div style="text-align:right;margin-top:8px;">
+          <button class="btn primary no-print" onclick="saveMemo()">메모 저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="tab-courses" class="panel">
+  <div class="card table-wrap">
+    <table>
+      <thead><tr><th>과목</th><th>차수</th><th>단원명</th><th>강사</th><th>소강의</th><th>인강시간</th><th>배정 기간</th><th>상태</th></tr></thead>
+      <tbody id="coursesBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="tab-monthly" class="panel">
+  <div class="card table-wrap">
+    <table>
+      <thead><tr><th>연월</th><th>학습일</th><th>내신시험일</th><th>휴식일</th><th>배정 순수인강</th><th>예·복습 포함 총시간</th><th>완료율</th></tr></thead>
+      <tbody id="monthlyBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<div id="tab-settings" class="panel">
+  <div class="settings-grid">
+    <div class="card">
+      <h3 style="margin-top:0;font-size:15px;">학습 시간 &amp; 선택 강좌</h3>
+      <div class="field"><label>인강 재생 배속</label><select id="selSpeed"><option value="1">1.0x</option><option value="1.2">1.2x</option><option value="1.4">1.4x</option></select></div>
+      <div class="field"><label>방학 가중치 (학기=1.0)</label><select id="selVac"><option value="1.2">1.2x</option><option value="1.5">1.5x</option><option value="1.7">1.7x</option><option value="2">2.0x</option></select></div>
+      <div class="field"><label>선풀이 비율</label><select id="selPrep"><option value="0.5">0.5</option><option value="0.7">0.7</option><option value="1">1.0</option></select></div>
+      <div class="field"><label>복습 비율</label><select id="selRev"><option value="0.3">0.3</option><option value="0.5">0.5</option><option value="0.7">0.7</option></select></div>
+      <div style="font-size:13px;font-weight:700;margin:12px 0 8px;">선택 심화 강좌 포함</div>
+      <div style="font-size:13px;display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">
+        <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="optPrac" /> 실전 문풀 &amp; 서술 (10강)</label>
+        <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="optAdvTh" /> 심화 이론 금상 (11강)</label>
+        <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" id="optAdvPr" /> 심화 문풀 금상 (8강)</label>
+      </div>
+      <button class="btn primary" style="width:100%;margin-bottom:8px;" onclick="applySettings()">설정 적용 및 일정 재계산</button>
+      <button class="btn" style="width:100%;margin-bottom:8px;" onclick="exportCSV()">엑셀용 CSV 내보내기</button>
+      <button class="btn" style="width:100%;margin-bottom:8px;" onclick="exportJSON()">JSON 백업 내보내기</button>
+      <label class="btn" style="display:block;text-align:center;">JSON 백업 불러오기<input type="file" accept=".json" style="display:none;" onchange="importJSON(event)" /></label>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;font-size:15px;">내신 시험기간 설정</h3>
+      <div class="table-wrap" style="margin-bottom:10px;">
+        <table>
+          <thead><tr><th>시험명</th><th>시작일</th><th>종료일</th><th>삭제</th></tr></thead>
+          <tbody id="examBody"></tbody>
+        </table>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <input id="exName" placeholder="시험명" style="flex:1;min-width:120px;" />
+        <input id="exStart" type="date" />
+        <input id="exEnd" type="date" />
+        <button class="btn primary" onclick="addExam()">추가</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const START_DATE = "2026-12-22";
+const END_DATE = "2027-11-30";
+const STORAGE_KEY = "kmo_2027_scheduler_state_v1";
+
+const COURSES_DATA = [
+  { id:"k1_alg", name:"1차 대수", phase:"1차", optional:false, color:"#2563EB", units:[
+    [1,"1차 맛보기","정윤호",9,87.1,true],[2,"집합과 전단사함수","유지호",30,277.3,false],[3,"대수적 항등식","명기범",27,62.7,false],
+    [4,"수열의 기초","유지호",21,176.3,false],[5,"수열의 합","유지호",29,259.8,false],[6,"다항식의 근과 계수","유지호",23,185.5,false],
+    [7,"점화식","유지호",24,262.1,false],[8,"가우스 함수","명기범",8,22.1,false],[9,"함수방정식","명기범",12,28.4,false],
+    [10,"방정식, 연립방정식","명기범",16,45.5,false],[11,"부정방정식","명기범",7,22.2,false],[12,"텔레스코핑","명기범",11,24.0,false],
+    [13,"부등식의 기초","유지호",16,211.0,false],[14,"산술기하 부등식과 코시 부등식","유지호",19,125.0,false]
+  ]},
+  { id:"k1_nt", name:"1차 정수", phase:"1차", optional:false, color:"#059669", units:[
+    [1,"정수의 기초","김기현",22,216.2,false],[2,"최대공약수와 최소공배수","김기현",21,178.5,false],[3,"소수와 합성수","김기현",26,194.0,false],
+    [4,"디오판토스 방정식","김기현",27,219.5,false],[5,"부정방정식","김기현",30,257.6,false],[6,"합동식과 잉여계","김기현",23,195.6,false],
+    [7,"여러 가지 정리","김기현",31,279.5,false],[8,"가우스 함수와 진법","김기현",32,281.0,false]
+  ]},
+  { id:"k1_geo", name:"1차 기하 (추정)", phase:"1차", optional:false, color:"#D97706", units:[
+    [1,"1차 기하 핵심 단원 1 (추정)","미확인",20,202.5,false],[2,"1차 기하 핵심 단원 2 (추정)","미확인",20,202.5,false],
+    [3,"1차 기하 핵심 단원 3 (추정)","미확인",20,202.5,false],[4,"1차 기하 핵심 단원 4 (추정)","미확인",20,202.5,false],
+    [5,"1차 기하 핵심 단원 5 (추정)","미확인",20,202.5,false],[6,"1차 기하 핵심 단원 6 (추정)","미확인",20,202.5,false],
+    [7,"1차 기하 핵심 단원 7 (추정)","미확인",20,202.5,false],[8,"1차 기하 핵심 단원 8 (추정)","미확인",20,202.5,false]
+  ]},
+  { id:"k1_comb", name:"1차 조합", phase:"1차", optional:false, color:"#7C3AED", units:[
+    [1,"카운팅의 기초 I","정윤호",21,189.6,false],[2,"카운팅의 기초 II","정윤호",18,171.3,false],[3,"카운팅의 기초 III","정윤호",22,214.1,false],
+    [4,"카운팅의 심화","정윤호",16,114.9,false],[5,"Case by Case와 일대일 대응","정윤호",29,311.4,false],[6,"포함 배제의 원리와 확률","정윤호",28,283.0,false],
+    [7,"이항 계수","명기범",13,25.4,false],[8,"조합 점화식","유지호",22,299.8,false],[9,"특성 방정식","명기범",11,38.6,false]
+  ]},
+  { id:"k2_alg", name:"2차 대수", phase:"2차", optional:false, color:"#1D4ED8", units:[
+    [1,"전개와 인수분해","최지윤",5,52.2,false],[2,"식 다루기","최지윤",13,133.2,false],[3,"부등식의 기초","유지호",23,246.7,false],
+    [4,"산술기하 부등식과 코시 부등식","유지호",25,247.8,false],[5,"부등식의 기술 I","최지윤",10,149.1,false],[6,"부등식의 기술 II","최지윤",10,145.6,false],
+    [7,"부등식의 기술 III","최지윤",14,156.2,false],[8,"부등식의 기술 IV","최지윤",13,139.5,false],[9,"함수방정식의 기초","최지윤",13,139.9,false],
+    [10,"함수방정식의 기술 I","최지윤",12,146.4,false],[11,"함수방정식의 기술 II","최지윤",12,140.4,false],[12,"함수방정식 정리 및 연습","유지호",19,195.6,false]
+  ]},
+  { id:"k2_nt", name:"2차 정수", phase:"2차", optional:false, color:"#047857", units:[
+    [1,"정수의 기초","김기현",25,244.1,false],[2,"정수의 나누어짐","박찬우",20,190.7,false],[3,"합동식과 잉여계","김기현",24,217.8,false],
+    [4,"나누어짐에 관한 정리","박찬우",26,167.6,false],[5,"정수에 대한 여러가지 함수","박찬우",19,134.3,false],[6,"디오판토스 방정식","박찬우",22,170.9,false],
+    [7,"부정방정식","김기현",20,160.1,false],[8,"부정방정식 연습문제 I","김기현",16,158.1,false],[9,"부정방정식 연습문제 II","프라이빗노트",20,242.3,false],
+    [10,"정수의 거듭제곱","박찬우",13,128.8,false],[11,"정수론의 몇 가지 기술","박찬우",20,144.4,false],[12,"바닥함수와 정수의 자릿수","박찬우",16,161.0,false]
+  ]},
+  { id:"k2_geo", name:"2차 기하", phase:"2차", optional:false, color:"#B45309", units:[
+    [1,"서술의 기초 GN","박찬우",5,50.2,false],[2,"삼각형의 닮음","서정교",10,108.7,false],[3,"원의 기초","서정교",15,158.2,false],
+    [4,"변환 (대칭, 평행)","서정교",15,184.5,false],[5,"변환 (회전, 나선)","정윤호",19,191.5,false],[6,"메넬라우스와 체바정리","박찬우",15,173.5,false],
+    [7,"메넬라우스와 체바정리 연습","김기현",20,171.3,false],[8,"원의 성질 I","박찬우",22,165.6,false],[9,"닮음","박찬우",18,139.0,false],
+    [10,"조화점열","박찬우",20,148.9,false],[11,"오일러 직선과 구점원","서정교",19,197.8,false],[12,"공선점과 공점선","서정교",15,248.8,false]
+  ]},
+  { id:"k2_comb", name:"2차 조합", phase:"2차", optional:false, color:"#6D28D9", units:[
+    [1,"서술의 기초 AC","최지윤",8,81.0,false],[2,"귀납법과 증명","최지윤",13,138.2,false],[3,"규칙성과 귀납법","최지윤",10,145.9,false],
+    [4,"이항계수와 조합적 항등식","유지호",16,188.6,false],[5,"카운팅과 더블카운팅","최지윤",13,131.7,false],[6,"그래프","최지윤",13,178.7,false],
+    [7,"그래프와 더블카운팅","최지윤",11,125.2,false],[8,"간단한 비둘기집의 원리","유지호",21,192.5,false],[9,"비둘기집의 원리","최지윤",13,135.3,false],
+    [10,"염색 문제","유지호",17,212.1,false],[11,"불변량, 단조량","최지윤",10,143.6,false],[12,"극단성의 원리","최지윤",10,133.9,false]
+  ]},
+  { id:"k2_prac", name:"실전 문풀 & 서술", phase:"실전", optional:true, color:"#DC2626", units:[
+    [1,"연습문제 Set 1","정윤호",20,144.4,false],[2,"연습문제 Set 2","최지윤",12,134.8,false],[3,"연습문제 Set 3","정윤호",11,132.3,false],
+    [4,"연습문제 Set 4","유지호",7,84.6,false],[5,"연습문제 Set 5","김기현",8,83.6,false],[6,"연습문제 Set 6","정윤호",6,57.3,false],
+    [7,"연습문제 Set 7","정윤호",4,49.5,false],[8,"연습문제 Set 8","정윤호",4,56.7,false],[9,"연습문제 Set 9","정윤호",4,36.9,false],
+    [10,"연습문제 Set 10","정윤호",8,99.0,false]
+  ]},
+  { id:"k_adv_th", name:"심화 이론 (금상)", phase:"심화", optional:true, color:"#0F766E", units:[
+    [1,"부등식 심화정리 I","유지호",12,156.0,false],[2,"부등식 심화정리 II","유지호",14,167.7,false],[3,"코시부등식","프라이빗노트",16,235.0,false],
+    [4,"함수방정식","프라이빗노트",28,184.4,false],[5,"원의 성질 II","박찬우",11,144.6,false],[6,"원의 성질 III","박찬우",17,151.4,false],
+    [7,"원의 성질 IV","박찬우",16,130.2,false],[8,"계산 기하학","박찬우",9,123.8,false],[9,"곱셈함수","유지호",16,199.2,false],
+    [10,"고등 정수론 I","프라이빗노트",30,197.3,false],[11,"고등 정수론 II","프라이빗노트",30,299.3,false]
+  ]},
+  { id:"k_adv_pr", name:"심화 문풀 (금상)", phase:"심화", optional:true, color:"#BE123C", units:[
+    [1,"문제풀이 A1","프라이빗노트",12,143.4,false],[2,"문제풀이 C1","프라이빗노트",12,120.8,false],[3,"문제풀이 G1","프라이빗노트",12,139.4,false],
+    [4,"문제풀이 N1","프라이빗노트",12,97.8,false],[5,"문제풀이 A2","프라이빗노트",12,91.2,false],[6,"문제풀이 C2","프라이빗노트",12,84.9,false],
+    [7,"문제풀이 G2","프라이빗노트",12,79.9,false],[8,"문제풀이 N2","프라이빗노트",12,78.7,false]
+  ]}
+];
+
+function defaultState() {
+  return {
+    speed: 1.2, prep_ratio: 0.7, review_ratio: 0.5, vacation_weight: 1.5,
+    include_optional: { k2_prac: true, k_adv_th: true, k_adv_pr: true },
+    exams: [
+      { name:"1학기 중간고사", start:"2027-04-12", end:"2027-04-25" },
+      { name:"1학기 기말고사", start:"2027-06-21", end:"2027-07-04" },
+      { name:"2학기 중간고사", start:"2027-09-27", end:"2027-10-10" },
+      { name:"2학기 기말고사", start:"2027-11-15", end:"2027-11-28" }
+    ],
+    checks: {}, memos: {}
+  };
+}
+
+function fmtDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+
+const TODAY_STR = fmtDate(new Date());
+let state = loadState();
+let selectedDate = (TODAY_STR >= START_DATE && TODAY_STR <= END_DATE) ? TODAY_STR : START_DATE;
+let curY = parseInt(selectedDate.slice(0, 4), 10);
+let curM = parseInt(selectedDate.slice(5, 7), 10);
+let scheduleMap = {}, unitDates = {}, summary = {};
+let toastTimer = null;
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+}
+
+function loadState() {
+  const st = defaultState();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) Object.assign(st, JSON.parse(raw));
+  } catch(e) {}
+  return st;
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+function isVacation(d) {
+  const y = d.getFullYear(), m = d.getMonth() + 1;
+  return (y === 2026 && m === 12) || (y === 2027 && (m === 1 || m === 2 || m === 8));
+}
+function totalStudyMin(vmin) {
+  return vmin * state.prep_ratio + vmin / state.speed + vmin * state.review_ratio;
+}
+
+function buildSchedule() {
+  const days = [];
+  let cur = new Date(2026, 11, 22);
+  const end = new Date(2027, 10, 30);
+  while (cur <= end) {
+    const ds = fmtDate(cur);
+    const ex = state.exams.find(e => e.start <= ds && ds <= e.end);
+    let type = "term", weight = 1.0, exam_name = "";
+    if (ex) { type = "exam"; weight = 0; exam_name = ex.name; }
+    else if (cur.getDay() === 0) { type = "rest"; weight = 0; }
+    else if (isVacation(cur)) { type = "vacation"; weight = state.vacation_weight; }
+    days.push({ date: new Date(cur), date_str: ds, type, exam_name, weight, tasks: [], video_min: 0 });
+    cur.setDate(cur.getDate() + 1);
+  }
+  const studyDays = days.filter(d => d.type === "vacation" || d.type === "term");
+  const totalWeight = studyDays.reduce((a, b) => a + b.weight, 0);
+  const activeUnits = [];
+  COURSES_DATA.forEach(c => {
+    if (c.optional && !state.include_optional[c.id]) return;
+    c.units.forEach(([ch, title, teacher, subs, mins, done]) => {
+      if (!done) activeUnits.push({ course_id:c.id, course_name:c.name, color:c.color, ch, title, teacher, subs, mins });
+    });
+  });
+  const totalVmin = activeUnits.reduce((a, b) => a + b.mins, 0);
+  const base = totalWeight > 0 ? totalVmin / totalWeight : 0;
+  let dayIdx = 0, dayUsed = 0;
+  unitDates = {};
+  activeUnits.forEach(u => {
+    let rem = u.mins, subCur = 1, partNo = 1;
+    const key = `${u.course_id}_${u.ch}`;
+    while (rem > 0.5 && dayIdx < studyDays.length) {
+      const d = studyDays[dayIdx];
+      const cap = d.weight * base;
+      const avail = cap - dayUsed;
+      if (avail < 25 && dayUsed > 0 && dayIdx + 1 < studyDays.length) { dayIdx++; dayUsed = 0; continue; }
+      const alloc = (dayIdx === studyDays.length - 1 || rem <= avail + 22) ? rem : avail;
+      const isLast = Math.abs(rem - alloc) < 0.5;
+      const subEnd = isLast ? u.subs : Math.max(subCur, Math.min(u.subs - 1, subCur + Math.max(1, Math.round(u.subs * (alloc / u.mins))) - 1));
+      const range = u.subs > 1 ? `${subCur}~${subEnd}강` : "1강";
+      const label = (partNo === 1 && isLast) ? `전량 (${range})` : `Part ${partNo} (${range})`;
+      d.tasks.push({ task_id:`${key}_p${partNo}`, course_id:u.course_id, course_name:u.course_name, color:u.color, ch:u.ch, title:u.title, teacher:u.teacher, part_label:label, video_min:Math.round(alloc*10)/10 });
+      d.video_min = Math.round((d.video_min + alloc)*10)/10;
+      if (!unitDates[key]) unitDates[key] = [d.date_str, d.date_str]; else unitDates[key][1] = d.date_str;
+      rem -= alloc; dayUsed += alloc; subCur = subEnd + 1; partNo++;
+      if ((rem > 0.5 || dayUsed >= cap - 15) && dayIdx + 1 < studyDays.length) { dayIdx++; dayUsed = 0; }
+    }
+  });
+  scheduleMap = {};
+  days.forEach(d => scheduleMap[d.date_str] = d);
+  const endOf = cid => {
+    const arr = Object.entries(unitDates).filter(([k]) => k.startsWith(cid+"_")).map(([,v]) => v[1]);
+    return arr.length ? arr.sort().pop() : "-";
+  };
+  summary = {
+    totalVmin, studyDays: studyDays.length,
+    vacDays: studyDays.filter(d => d.type==="vacation").length,
+    termDays: studyDays.filter(d => d.type==="term").length,
+    termAvg: base, vacAvg: base * state.vacation_weight,
+    k1End: endOf("k1_comb"), k2End: endOf("k2_comb")
+  };
+}
+
+function isDone(day) {
+  return day.tasks.length > 0 && day.tasks.every(t => {
+    const c = state.checks[t.task_id]; return c && c.prep && c.watch && c.review;
+  });
+}
+
+function renderAll() {
+  buildSchedule();
+  document.getElementById("bannerText").textContent =
+    `순수 인강 ${(summary.totalVmin/60).toFixed(1)}h · 가용 학습일 ${summary.studyDays}일(방학 ${summary.vacDays}·학기 ${summary.termDays}) · 일평균(예·복습 포함): 학기 ${(totalStudyMin(summary.termAvg)/60).toFixed(1)}h / 방학 ${(totalStudyMin(summary.vacAvg)/60).toFixed(1)}h · 1차 완료 ${summary.k1End} · 2차 4과목 완료 ${summary.k2End}`;
+  renderCal(); renderDetail(); renderCourses(); renderMonthly(); renderSettings();
+}
+
+function renderCal() {
+  document.getElementById("ymLabel").textContent = `${curY}년 ${curM}월`;
+  const grid = document.getElementById("calGrid");
+  grid.innerHTML = ["월","화","수","목","금","토","일"].map((d,i)=>`<div class="dow ${i===6?'sun':i===5?'sat':''}">${d}</div>`).join("");
+  const first = new Date(curY, curM-1, 1);
+  const startCol = (first.getDay() + 6) % 7;
+  const numDays = new Date(curY, curM, 0).getDate();
+  for (let i=0; i<startCol; i++) grid.innerHTML += `<div class="cell out"></div>`;
+  for (let day=1; day<=numDays; day++) {
+    const ds = `${curY}-${String(curM).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const info = scheduleMap[ds];
+    if (!info) { grid.innerHTML += `<div class="cell out"><div class="dnum">${day}</div></div>`; continue; }
+    const isToday = ds === TODAY_STR;
+    let cls = info.type + (isDone(info) ? " done" : "") + (isToday ? " today" : "") + (ds === selectedDate ? " selected" : "");
+    let body = "";
+    if (info.type === "exam") body = `[내신] ${info.exam_name}`;
+    else if (info.type === "rest") body = "휴식·보충";
+    else if (info.tasks.length) body = `${info.tasks[0].course_name}<br>${info.tasks[0].ch}강 (${Math.round(info.video_min)}분)${info.tasks.length>1?` 외 ${info.tasks.length-1}건`:''}`;
+    else body = "여유일";
+    const todayBadge = isToday ? `<span class="today-dot">오늘</span>` : "";
+    grid.innerHTML += `<div class="cell ${cls}" onclick="selectDate('${ds}')"><div class="dnum"><span>${day}</span>${todayBadge}</div><div class="body">${body}</div></div>`;
+  }
+}
+
+function selectDate(ds) { selectedDate = ds; renderCal(); renderDetail(); }
+function goToday() {
+  const target = (TODAY_STR >= START_DATE && TODAY_STR <= END_DATE) ? TODAY_STR : START_DATE;
+  selectedDate = target;
+  curY = parseInt(target.slice(0, 4), 10);
+  curM = parseInt(target.slice(5, 7), 10);
+  renderCal(); renderDetail();
+}
+function moveMonth(delta) {
+  let y = curY, m = curM + delta;
+  if (m < 1) { y--; m = 12; } if (m > 12) { y++; m = 1; }
+  if (y < 2026 || (y === 2026 && m < 12) || y > 2027 || (y === 2027 && m > 11)) return;
+  curY = y; curM = m; renderCal();
+}
+
+function renderDetail() {
+  const info = scheduleMap[selectedDate];
+  const h = document.getElementById("detailHeader"), s = document.getElementById("detailSub"), l = document.getElementById("taskList");
+  if (!info) { h.textContent = selectedDate; s.textContent = "범위 외"; l.innerHTML = ""; return; }
+  const wd = ["일","월","화","수","목","금","토"][info.date.getDay()];
+  const tkr = { vacation:"방학 집중학습", term:"학기중 학습", exam:`내신 시험기간 (${info.exam_name})`, rest:"주간 휴식·보충" }[info.type];
+  h.textContent = `${selectedDate} (${wd}) — ${tkr}`;
+  if (info.tasks.length) {
+    s.textContent = `순수 인강 ${Math.round(info.video_min)}분 · 예상 총학습 ${(totalStudyMin(info.video_min)/60).toFixed(1)}시간`;
+    l.innerHTML = info.tasks.map(t => {
+      const c = state.checks[t.task_id] || {};
+      return `<div class="task-card"><div class="task-title" style="color:${t.color}">[${t.course_name}] ${t.ch}강. ${t.title}</div>
+      <div class="task-meta">강사: ${t.teacher} | ${t.part_label} | 인강 ${Math.round(t.video_min)}분 (총 ${(totalStudyMin(t.video_min)/60).toFixed(1)}h)</div>
+      <div class="chks">
+        <label><input type="checkbox" ${c.prep?'checked':''} onchange="toggleChk('${t.task_id}','prep',this.checked)"> 1.선풀이</label>
+        <label><input type="checkbox" ${c.watch?'checked':''} onchange="toggleChk('${t.task_id}','watch',this.checked)"> 2.인강수강</label>
+        <label><input type="checkbox" ${c.review?'checked':''} onchange="toggleChk('${t.task_id}','review',this.checked)"> 3.오답정리</label>
+      </div></div>`;
+    }).join("");
+  } else {
+    s.textContent = info.type === "exam" ? "KMO 중단 — 내신 전 과목 집중" : "정규 진도 없음";
+    l.innerHTML = `<div class="task-card">${info.type==="exam" ? info.exam_name+" 대비에 집중하세요." : "휴식 또는 밀린 오답을 보충하세요."}</div>`;
+  }
+  document.getElementById("memoBox").value = state.memos[selectedDate] || "";
+}
+
+function toggleChk(tid, key, val) {
+  if (!state.checks[tid]) state.checks[tid] = { prep:false, watch:false, review:false };
+  state.checks[tid][key] = val; saveState(); renderCal(); renderCourses(); renderMonthly();
+}
+function saveMemo() {
+  const txt = document.getElementById("memoBox").value.trim();
+  if (txt) state.memos[selectedDate] = txt; else delete state.memos[selectedDate];
+  saveState(); showToast("메모가 저장되었습니다.");
+}
+
+function renderCourses() {
+  const unitTasks = {};
+  Object.values(scheduleMap).forEach(d => d.tasks.forEach(t => {
+    const k = `${t.course_id}_${t.ch}`; if (!unitTasks[k]) unitTasks[k] = []; unitTasks[k].push(t.task_id);
+  }));
+  const rows = [];
+  COURSES_DATA.forEach(c => {
+    const active = !c.optional || state.include_optional[c.id];
+    c.units.forEach(([ch, title, teacher, subs, mins, done]) => {
+      const k = `${c.id}_${ch}`;
+      let period = "-", status = "-";
+      if (done) { period = "기수강 완료"; status = "완료"; }
+      else if (!active) { period = "제외됨"; status = "미포함"; }
+      else {
+        const dt = unitDates[k]; period = dt ? `${dt[0]} ~ ${dt[1]}` : "-";
+        const tids = unitTasks[k] || [];
+        const dc = tids.filter(id => { const x = state.checks[id]; return x && x.prep && x.watch && x.review; }).length;
+        status = tids.length ? `${dc}/${tids.length}` : "-";
+      }
+      const hm = `${Math.floor(Math.round(mins)/60)}h ${String(Math.round(mins)%60).padStart(2,'0')}m`;
+      rows.push(`<tr><td>${c.name}</td><td>${ch}강</td><td class="left">${title}</td><td>${teacher}</td><td>${subs}강</td><td>${hm}</td><td>${period}</td><td>${status}</td></tr>`);
+    });
+  });
+  document.getElementById("coursesBody").innerHTML = rows.join("");
+}
+
+function renderMonthly() {
+  const b = {};
+  Object.keys(scheduleMap).sort().forEach(ds => {
+    const info = scheduleMap[ds], ym = ds.slice(0,7);
+    if (!b[ym]) b[ym] = { study:0, exam:0, rest:0, vmin:0, tasks:0, done:0 };
+    if (info.type==="vacation"||info.type==="term") b[ym].study++;
+    else if (info.type==="exam") b[ym].exam++; else b[ym].rest++;
+    b[ym].vmin += info.video_min;
+    info.tasks.forEach(t => {
+      b[ym].tasks++;
+      const c = state.checks[t.task_id]; if (c && c.prep && c.watch && c.review) b[ym].done++;
+    });
+  });
+  document.getElementById("monthlyBody").innerHTML = Object.keys(b).sort().map(ym => {
+    const x = b[ym];
+    return `<tr><td>${ym}</td><td>${x.study}일</td><td>${x.exam}일</td><td>${x.rest}일</td><td>${(x.vmin/60).toFixed(1)}h</td><td>${(totalStudyMin(x.vmin)/60).toFixed(1)}h</td><td>${x.tasks?((x.done/x.tasks*100).toFixed(1)+'%'):'-'}</td></tr>`;
+  }).join("");
+}
+
+function renderSettings() {
+  document.getElementById("selSpeed").value = String(state.speed);
+  document.getElementById("selVac").value = String(state.vacation_weight);
+  document.getElementById("selPrep").value = String(state.prep_ratio);
+  document.getElementById("selRev").value = String(state.review_ratio);
+  document.getElementById("optPrac").checked = !!state.include_optional.k2_prac;
+  document.getElementById("optAdvTh").checked = !!state.include_optional.k_adv_th;
+  document.getElementById("optAdvPr").checked = !!state.include_optional.k_adv_pr;
+  document.getElementById("examBody").innerHTML = state.exams.map((e,i)=>`<tr><td>${e.name}</td><td>${e.start}</td><td>${e.end}</td><td><button class="btn danger" onclick="delExam(${i})">삭제</button></td></tr>`).join("");
+}
+
+function applySettings() {
+  state.speed = parseFloat(document.getElementById("selSpeed").value);
+  state.vacation_weight = parseFloat(document.getElementById("selVac").value);
+  state.prep_ratio = parseFloat(document.getElementById("selPrep").value);
+  state.review_ratio = parseFloat(document.getElementById("selRev").value);
+  state.include_optional.k2_prac = document.getElementById("optPrac").checked;
+  state.include_optional.k_adv_th = document.getElementById("optAdvTh").checked;
+  state.include_optional.k_adv_pr = document.getElementById("optAdvPr").checked;
+  saveState(); renderAll(); showToast("설정이 적용되어 일정이 재계산되었습니다.");
+}
+function addExam() {
+  const name = document.getElementById("exName").value.trim() || "내신 시험";
+  const start = document.getElementById("exStart").value, end = document.getElementById("exEnd").value;
+  if (!start || !end || start > end) { showToast("날짜를 올바르게 입력하세요."); return; }
+  state.exams.push({ name, start, end }); saveState(); renderAll(); showToast("시험기간이 추가되었습니다.");
+}
+function delExam(i) { state.exams.splice(i,1); saveState(); renderAll(); showToast("시험기간이 삭제되었습니다."); }
+
+function downloadBlob(content, name, mime) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = name; a.click();
+}
+function exportCSV() {
+  const lines = ["\uFEFF날짜,구분,과목,차수,단원명,강사,배정범위,순수인강(분),예상총학습(시간),선풀이,수강,오답정리,메모"];
+  Object.keys(scheduleMap).sort().forEach(ds => {
+    const info = scheduleMap[ds], memo = (state.memos[ds]||"").replace(/"/g,'""');
+    if (info.tasks.length) info.tasks.forEach(t => {
+      const c = state.checks[t.task_id] || {};
+      lines.push(`${ds},${info.type},"${t.course_name}",${t.ch}강,"${t.title}","${t.teacher}","${t.part_label}",${t.video_min},${(totalStudyMin(t.video_min)/60).toFixed(2)},${c.prep?'O':''},${c.watch?'O':''},${c.review?'O':''},"${memo}"`);
+    });
+    else lines.push(`${ds},${info.type},"${info.type==='exam'?info.exam_name:'휴식/보충'}",,,,,0,0,,,,\"${memo}\"`);
+  });
+  downloadBlob(lines.join("\n"), "KMO_2027_일일학습계획.csv", "text/csv;charset=utf-8");
+}
+function exportJSON() { downloadBlob(JSON.stringify(state, null, 2), "kmo_2027_backup.json", "application/json"); }
+function importJSON(e) {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => { try { state = Object.assign(defaultState(), JSON.parse(r.result)); saveState(); renderAll(); showToast("백업 데이터를 복원했습니다."); } catch(err){ showToast("JSON 파일 형식이 올바르지 않습니다."); } };
+  r.readAsText(f);
+}
+function showTab(id, btn) {
+  document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  document.getElementById("tab-"+id).classList.add("active");
+  btn.classList.add("active");
+}
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js").catch(() => {}); });
+}
+renderAll();
+</script>
+</body>
+</html>
